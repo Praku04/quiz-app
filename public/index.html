@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz App - Interactive Learning Platform</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1 class="nav-logo">🧠 QuizMaster</h1>
+            <div class="nav-buttons">
+                <button onclick="showHome()" class="nav-btn active" id="home-btn">Home</button>
+                <button onclick="showCreateQuiz()" class="nav-btn" id="create-btn">Create Quiz</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Landing Page -->
+        <div id="home-page">
+            <header class="hero">
+                <h1>Welcome to QuizMaster</h1>
+                <p>Challenge yourself with interactive quizzes or create your own!</p>
+            </header>
+            
+            <div class="stats-section">
+                <div class="stat-card">
+                    <h3 id="total-quizzes">0</h3>
+                    <p>Available Quizzes</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="total-questions">0</h3>
+                    <p>Total Questions</p>
+                </div>
+                <div class="stat-card">
+                    <h3>∞</h3>
+                    <p>Learning Opportunities</p>
+                </div>
+            </div>
+            
+            <div class="quiz-grid" id="quiz-grid">
+                <div id="loading">Loading quizzes...</div>
+            </div>
+        </div>
+
+        <!-- Create Quiz Page -->
+        <div id="create-quiz-page" style="display: none;">
+            <header>
+                <h1>Create New Quiz</h1>
+                <p>Design your own interactive quiz</p>
+            </header>
+            
+            <form id="create-quiz-form">
+                <div class="form-group">
+                    <label for="quiz-title">Quiz Title *</label>
+                    <input type="text" id="quiz-title" required placeholder="Enter quiz title">
+                </div>
+                
+                <div class="form-group">
+                    <label for="quiz-description">Description *</label>
+                    <textarea id="quiz-description" required placeholder="Describe your quiz"></textarea>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="quiz-category">Category</label>
+                        <select id="quiz-category">
+                            <option value="General">General</option>
+                            <option value="Science">Science</option>
+                            <option value="History">History</option>
+                            <option value="Sports">Sports</option>
+                            <option value="Technology">Technology</option>
+                            <option value="Arts">Arts</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="quiz-difficulty">Difficulty</label>
+                        <select id="quiz-difficulty">
+                            <option value="Easy">Easy</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Hard">Hard</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="questions-section">
+                    <div class="section-header">
+                        <h3>Questions</h3>
+                        <button type="button" onclick="addQuestion()" class="add-btn">+ Add Question</button>
+                    </div>
+                    <div id="questions-container">
+                        <!-- Questions will be added here -->
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="button" onclick="showHome()" class="cancel-btn">Cancel</button>
+                    <button type="submit" class="submit-btn">Create Quiz</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Quiz Taking Page -->
+        <div id="quiz-page" style="display: none;">
+            <div class="quiz-header">
+                <button onclick="showHome()" class="back-btn">← Back to Home</button>
+                <div class="quiz-info">
+                    <h2 id="quiz-title-display"></h2>
+                    <p id="quiz-description-display"></p>
+                </div>
+            </div>
+            
+            <div id="quiz-container">
+                <div id="quiz-loading">Loading quiz...</div>
+                <div id="quiz" style="display: none;">
+                    <div id="question-container"></div>
+                    <button id="submit-btn" onclick="submitQuiz()">Submit Quiz</button>
+                </div>
+                
+                <div id="results" style="display: none;">
+                    <h2>Quiz Results</h2>
+                    <div id="score"></div>
+                    <div id="detailed-results"></div>
+                    <div class="result-actions">
+                        <button onclick="retakeQuiz()">Retake Quiz</button>
+                        <button onclick="showHome()">Back to Home</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
