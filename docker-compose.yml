@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  quiz-app:
+  app:
     build: 
       context: .
       dockerfile: Dockerfile
@@ -11,7 +11,13 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
+      - MONGODB_URI=mongodb://mongo:27017/quizapp
+      - JWT_SECRET=your-production-jwt-secret-change-this
+      - JWT_EXPIRES_IN=7d
     restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "healthcheck.js"]
       interval: 30s
@@ -19,10 +25,32 @@ services:
       retries: 3
       start_period: 40s
     volumes:
-      # Optional: Mount logs directory for persistent logging
       - ./logs:/app/logs
     networks:
       - quiz-network
+
+  mongo:
+    image: mongo:7.0
+    container_name: quiz-mongo-container
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=quizapp
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - quiz-network
+
+volumes:
+  mongo_data:
 
 networks:
   quiz-network:

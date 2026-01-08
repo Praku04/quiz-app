@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  quiz-app-dev:
+  app:
     build: 
       context: .
       dockerfile: Dockerfile
@@ -11,12 +11,19 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=5000
+      - MONGODB_URI=mongodb://mongo:27017/quizapp_dev
+      - JWT_SECRET=dev-jwt-secret-not-for-production
+      - JWT_EXPIRES_IN=7d
     restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
     volumes:
-      # Mount source code for development (if you want hot reload)
+      # Mount source code for development hot-reloading
       - .:/app
       - /app/node_modules
       - ./logs:/app/logs
+    command: npm run dev
     healthcheck:
       test: ["CMD", "node", "healthcheck.js"]
       interval: 30s
@@ -25,6 +32,46 @@ services:
       start_period: 40s
     networks:
       - quiz-dev-network
+
+  mongo:
+    image: mongo:7.0
+    container_name: quiz-mongo-dev-container
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=quizapp_dev
+    volumes:
+      - mongo_dev_data:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - quiz-dev-network
+
+  mongo-express:
+    image: mongo-express:1.0.0
+    container_name: quiz-mongo-express-container
+    ports:
+      - "8081:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=mongo
+      - ME_CONFIG_MONGODB_PORT=27017
+      - ME_CONFIG_BASICAUTH_USERNAME=admin
+      - ME_CONFIG_BASICAUTH_PASSWORD=admin123
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - quiz-dev-network
+
+volumes:
+  mongo_dev_data:
 
 networks:
   quiz-dev-network:
