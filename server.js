@@ -1,7 +1,6 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const helmet = require('helmet');
 const compression = require('compression');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
@@ -20,23 +19,6 @@ const PORT = process.env.PORT || 5000;
 
 // Connect to database
 connectDB();
-
-// Security middleware - Minimal for HTTP deployment
-app.use(helmet({
-  contentSecurityPolicy: false,
-  crossOriginOpenerPolicy: false,
-  crossOriginResourcePolicy: false,
-  crossOriginEmbedderPolicy: false,
-  originAgentCluster: false,
-  referrerPolicy: false,
-  strictTransportSecurity: false,
-  xContentTypeOptions: false,
-  xDnsPrefetchControl: false,
-  xDownloadOptions: false,
-  xFrameOptions: false,
-  xPermittedCrossDomainPolicies: false,
-  xPoweredBy: false
-}));
 
 // Rate limiting
 const limiter = rateLimit({
@@ -160,9 +142,10 @@ app.get('/api/status', (req, res) => {
 
 // Serve inline version for all non-API routes (HTTP deployment fix)
 app.get('*', (req, res) => {
-  // Always serve the inline version to avoid CSS/JS loading issues
-  const inlineIndex = path.join(__dirname, 'public', 'index-inline.html');
-  res.sendFile(inlineIndex);
+  // Serve the simple, working version
+  const simplePath = path.join(__dirname, 'public', 'simple.html');
+  res.setHeader('Content-Type', 'text/html');
+  res.sendFile(simplePath);
 });
 
 // Global error handler

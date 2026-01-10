@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuizMaster - Interactive Learning Platform</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; 
+            color: #333; 
+        }
+        .navbar { 
+            background: rgba(255, 255, 255, 0.95); 
+            padding: 1rem 0; 
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1); 
+        }
+        .nav-container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            padding: 0 2rem; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+        }
+        .nav-logo { 
+            font-size: 1.8rem; 
+            font-weight: bold; 
+            color: #667eea; 
+        }
+        .nav-buttons { 
+            display: flex; 
+            gap: 1rem; 
+        }
+        .nav-btn { 
+            padding: 0.5rem 1.5rem; 
+            border: 2px solid #667eea; 
+            background: transparent; 
+            color: #667eea; 
+            border-radius: 25px; 
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+            font-weight: 500; 
+        }
+        .nav-btn:hover, .nav-btn.active { 
+            background: #667eea; 
+            color: white; 
+        }
+        .container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            padding: 2rem; 
+        }
+        .hero { 
+            text-align: center; 
+            margin-bottom: 3rem; 
+            color: white; 
+        }
+        .hero h1 { 
+            font-size: 3rem; 
+            margin-bottom: 1rem; 
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); 
+        }
+        .hero p { 
+            font-size: 1.2rem; 
+            opacity: 0.9; 
+        }
+        .stats-section { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+            gap: 2rem; 
+            margin-bottom: 3rem; 
+        }
+        .stat-card { 
+            background: rgba(255, 255, 255, 0.95); 
+            padding: 2rem; 
+            border-radius: 15px; 
+            text-align: center; 
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); 
+            transition: transform 0.3s ease; 
+        }
+        .stat-card:hover { 
+            transform: translateY(-5px); 
+        }
+        .stat-card h3 { 
+            font-size: 2.5rem; 
+            color: #667eea; 
+            margin-bottom: 0.5rem; 
+        }
+        .stat-card p { 
+            color: #666; 
+            font-weight: 500; 
+        }
+        .quiz-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
+            gap: 2rem; 
+        }
+        .quiz-card { 
+            background: white; 
+            border-radius: 15px; 
+            padding: 2rem; 
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); 
+            transition: all 0.3s ease; 
+            position: relative; 
+            overflow: hidden; 
+        }
+        .quiz-card::before { 
+            content: ''; 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            right: 0; 
+            height: 4px; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+        }
+        .quiz-card:hover { 
+            transform: translateY(-5px); 
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15); 
+        }
+        .quiz-card h3 { 
+            color: #333; 
+            margin-bottom: 1rem; 
+            font-size: 1.3rem; 
+        }
+        .quiz-card p { 
+            color: #666; 
+            margin-bottom: 1.5rem; 
+            line-height: 1.6; 
+        }
+        .quiz-meta { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 1rem; 
+        }
+        .quiz-category { 
+            background: #667eea; 
+            color: white; 
+            padding: 0.25rem 0.75rem; 
+            border-radius: 15px; 
+            font-size: 0.8rem; 
+            font-weight: 500; 
+        }
+        .quiz-difficulty { 
+            font-size: 0.9rem; 
+            color: #666; 
+        }
+        .quiz-stats { 
+            display: flex; 
+            justify-content: space-between; 
+            color: #888; 
+            font-size: 0.9rem; 
+        }
+        .quiz-actions { 
+            display: flex; 
+            gap: 0.5rem; 
+            margin-top: 1rem; 
+        }
+        .take-quiz-btn { 
+            flex: 1; 
+            padding: 0.75rem; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: 500; 
+            transition: all 0.3s ease; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; 
+        }
+        .take-quiz-btn:hover { 
+            transform: translateY(-1px); 
+        }
+        .loading, .no-quizzes { 
+            text-align: center; 
+            color: white; 
+            font-size: 1.2rem; 
+            padding: 3rem; 
+            background: rgba(255, 255, 255, 0.1); 
+            border-radius: 15px; 
+            grid-column: 1 / -1; 
+        }
+        .notification { 
+            position: fixed; 
+            top: 20px; 
+            right: 20px; 
+            padding: 1rem 1.5rem; 
+            border-radius: 8px; 
+            color: white; 
+            font-weight: 500; 
+            z-index: 1001; 
+            cursor: pointer; 
+            max-width: 300px; 
+            word-wrap: break-word; 
+        }
+        .notification-success { background: #28a745; }
+        .notification-error { background: #dc3545; }
+        .notification-warning { background: #ffc107; color: #333; }
+        .notification-info { background: #17a2b8; }
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            .hero h1 { font-size: 2rem; }
+            .nav-container { padding: 0 1rem; flex-direction: column; gap: 1rem; }
+            .nav-buttons { flex-wrap: wrap; justify-content: center; }
+            .quiz-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1 class="nav-logo">🧠 QuizMaster</h1>
+            <div class="nav-buttons">
+                <button class="nav-btn active" id="home-btn">Home</button>
+                <button class="nav-btn" id="create-btn">Create Quiz</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="home-page">
+            <header class="hero">
+                <h1>Welcome to QuizMaster</h1>
+                <p>Challenge yourself with interactive quizzes or create your own!</p>
+            </header>
+            
+            <div class="stats-section">
+                <div class="stat-card">
+                    <h3 id="total-quizzes">0</h3>
+                    <p>Available Quizzes</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="total-questions">0</h3>
+                    <p>Total Questions</p>
+                </div>
+                <div class="stat-card">
+                    <h3>∞</h3>
+                    <p>Learning Opportunities</p>
+                </div>
+            </div>
+            
+            <div class="quiz-grid" id="quiz-grid">
+                <div id="loading" class="loading">Loading quizzes...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        console.log('🚀 QuizMaster Starting...');
+        
+        let quizzes = [];
+        const API_BASE = window.location.origin + '/api';
+        
+        console.log('API Base URL:', API_BASE);
+
+        // Event listeners
+        document.getElementById('home-btn').addEventListener('click', function() {
+            console.log('Home clicked');
+        });
+        
+        document.getElementById('create-btn').addEventListener('click', function() {
+            showNotification('Login required to create quizzes. Coming soon!', 'info');
+        });
+
+        // Load quizzes function
+        async function loadQuizzes() {
+            try {
+                console.log('🔄 Loading quizzes...');
+                showNotification('Loading quizzes...', 'info');
+                
+                const response = await fetch(API_BASE + '/quizzes');
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+                }
+                
+                const data = await response.json();
+                console.log('📊 Received data:', data);
+                
+                quizzes = data.quizzes || [];
+                displayQuizzes();
+                updateStats();
+                
+                showNotification('✅ Quizzes loaded successfully!', 'success');
+                
+            } catch (error) {
+                console.error('❌ Error loading quizzes:', error);
+                document.getElementById('loading').innerHTML = 
+                    '<div class="no-quizzes">' +
+                    '<h3>⚠️ Unable to load quizzes</h3>' +
+                    '<p>Error: ' + error.message + '</p>' +
+                    '<p>Please check if the server is running.</p>' +
+                    '<button onclick="loadQuizzes()" style="margin-top: 1rem; padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer;">🔄 Retry</button>' +
+                    '</div>';
+                showNotification('❌ Failed to load quizzes: ' + error.message, 'error');
+            }
+        }
+
+        function displayQuizzes() {
+            const quizGrid = document.getElementById('quiz-grid');
+            
+            if (quizzes.length === 0) {
+                quizGrid.innerHTML = 
+                    '<div class="no-quizzes">' +
+                    '<h3>📚 No quizzes available</h3>' +
+                    '<p>The database might be empty. Try seeding it:</p>' +
+                    '<code>docker-compose exec app npm run seed</code>' +
+                    '</div>';
+                return;
+            }
+            
+            console.log('📝 Displaying ' + quizzes.length + ' quizzes');
+            
+            let html = '';
+            quizzes.forEach(function(quiz) {
+                html += 
+                    '<div class="quiz-card">' +
+                    '<div class="quiz-meta">' +
+                    '<span class="quiz-category">' + (quiz.category || 'General') + '</span>' +
+                    '<span class="quiz-difficulty">' + (quiz.difficulty || 'Medium') + '</span>' +
+                    '</div>' +
+                    '<h3>' + (quiz.title || 'Untitled Quiz') + '</h3>' +
+                    '<p>' + (quiz.description || 'No description available') + '</p>' +
+                    '<div class="quiz-stats">' +
+                    '<span>📝 ' + (quiz.questions ? quiz.questions.length : 0) + ' questions</span>' +
+                    '<span>👥 ' + (quiz.stats ? quiz.stats.timesPlayed : 0) + ' plays</span>' +
+                    '<span>⭐ ' + (quiz.stats ? quiz.stats.averageRating.toFixed(1) : '0.0') + '</span>' +
+                    '</div>' +
+                    '<div class="quiz-creator">By: ' + (quiz.creator ? quiz.creator.username : 'Unknown') + '</div>' +
+                    '<div class="quiz-actions">' +
+                    '<button class="take-quiz-btn" onclick="takeQuiz(\'' + quiz._id + '\')">Take Quiz</button>' +
+                    '</div>' +
+                    '</div>';
+            });
+            
+            quizGrid.innerHTML = html;
+        }
+
+        function updateStats() {
+            const totalQuizzes = quizzes.length;
+            let totalQuestions = 0;
+            
+            quizzes.forEach(function(quiz) {
+                totalQuestions += quiz.questions ? quiz.questions.length : 0;
+            });
+            
+            document.getElementById('total-quizzes').textContent = totalQuizzes;
+            document.getElementById('total-questions').textContent = totalQuestions;
+            
+            console.log('📊 Stats: ' + totalQuizzes + ' quizzes, ' + totalQuestions + ' questions');
+        }
+
+        function takeQuiz(quizId) {
+            console.log('🎯 Taking quiz:', quizId);
+            showNotification('Quiz functionality coming soon! ID: ' + quizId, 'info');
+        }
+
+        function showNotification(message, type) {
+            console.log('[' + type.toUpperCase() + '] ' + message);
+            
+            // Remove existing notifications
+            const existing = document.querySelectorAll('.notification');
+            existing.forEach(function(n) { n.remove(); });
+            
+            const notification = document.createElement('div');
+            notification.className = 'notification notification-' + type;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(function() {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 5000);
+            
+            notification.addEventListener('click', function() {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            });
+        }
+
+        // Test API connection
+        async function testAPI() {
+            try {
+                const response = await fetch(API_BASE + '/health');
+                const data = await response.json();
+                console.log('💚 API Health:', data);
+                showNotification('✅ Server connected successfully!', 'success');
+            } catch (error) {
+                console.error('💔 API Health failed:', error);
+                showNotification('⚠️ Server connection issue', 'warning');
+            }
+        }
+
+        // Initialize
+        console.log('🎬 Initializing app...');
+        setTimeout(testAPI, 500);
+        setTimeout(loadQuizzes, 1000);
+    </script>
+</body>
+</html>
