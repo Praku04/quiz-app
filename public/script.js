@@ -6,12 +6,15 @@ let userAnswers = [];
 let quizStartTime = null;
 
 // API base URL
-const API_BASE = '/api';
+const API_BASE = window.location.origin + '/api';
 
 // Initialize app
 document.addEventListener('DOMContentLoaded', initializeApp);
 
 async function initializeApp() {
+    // Set up event listeners
+    setupEventListeners();
+    
     // Check if user is logged in
     const token = localStorage.getItem('token');
     if (token) {
@@ -35,6 +38,117 @@ async function initializeApp() {
     // Load initial data
     await loadQuizzes();
     showHome();
+}
+
+// Set up all event listeners
+function setupEventListeners() {
+    // Navigation buttons
+    document.getElementById('home-btn')?.addEventListener('click', showHome);
+    document.getElementById('create-btn')?.addEventListener('click', showCreateQuiz);
+    
+    // Quiz creation
+    document.getElementById('add-question-btn')?.addEventListener('click', addQuestion);
+    document.getElementById('cancel-quiz-btn')?.addEventListener('click', showHome);
+    
+    // Quiz taking
+    document.getElementById('back-to-home-btn')?.addEventListener('click', showHome);
+    document.getElementById('submit-btn')?.addEventListener('click', submitQuiz);
+    
+    // Results
+    document.querySelector('.retake-quiz-btn')?.addEventListener('click', retakeQuiz);
+    document.querySelector('.back-home-btn')?.addEventListener('click', showHome);
+    
+    // Form submission
+    document.getElementById('create-quiz-form')?.addEventListener('submit', handleQuizCreation);
+}
+
+// Handle quiz creation form submission
+async function handleQuizCreation(e) {
+    e.preventDefault();
+    
+    if (!currentUser) {
+        showAuthModal(true);
+        return;
+    }
+    
+    const formData = {
+        title: document.getElementById('quiz-title').value,
+        description: document.getElementById('quiz-description').value,
+        category: document.getElementById('quiz-category').value,
+        difficulty: document.getElementById('quiz-difficulty').value,
+        questions: []
+    };
+    
+    // Collect questions
+    const questionItems = document.querySelectorAll('.question-item');
+    
+    for (const item of questionItems) {
+        const questionText = item.querySelector('.question-input').value.trim();
+        const explanation = item.querySelector('.explanation-input').value.trim();
+        const options = [];
+        const optionInputs = item.querySelectorAll('.option-text');
+        
+        // Collect non-empty options
+        optionInputs.forEach(input => {
+            if (input.value.trim()) {
+                options.push(input.value.trim());
+            }
+        });
+        
+        if (options.length < 2) {
+            showNotification('Each question must have at least 2 options', 'error');
+            return;
+        }
+        
+        // Get correct answer
+        const correctRadio = item.querySelector('input[type="radio"]:checked');
+        if (!correctRadio) {
+            showNotification('Please select the correct answer for each question', 'error');
+            return;
+        }
+        
+        const correctAnswer = parseInt(correctRadio.value);
+        if (correctAnswer >= options.length) {
+            showNotification('Correct answer must be one of the provided options', 'error');
+            return;
+        }
+        
+        formData.questions.push({
+            question: questionText,
+            options,
+            correctAnswer,
+            explanation: explanation || undefined
+        });
+    }
+    
+    if (formData.questions.length === 0) {
+        showNotification('Please add at least one question', 'error');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`${API_BASE}/quizzes`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            showNotification('Quiz created successfully!', 'success');
+            showHome();
+            await loadQuizzes();
+        } else {
+            showNotification(data.error || 'Failed to create quiz', 'error');
+        }
+    } catch (error) {
+        console.error('Error creating quiz:', error);
+        showNotification('Network error creating quiz', 'error');
+    }
 }
 
 // Authentication functions
@@ -69,7 +183,7 @@ async function showAuthModal(isLogin = true) {
             </form>
             <p class="auth-switch">
                 ${isLogin ? "Don't have an account?" : "Already have an account?"}
-                <a href="#" onclick="showAuthModal(${!isLogin})">${isLogin ? 'Register' : 'Login'}</a>
+                <a href="#" class="auth-switch-link" data-login="${!isLogin}">${isLogin ? 'Register' : 'Login'}</a>
             </p>
         </div>
     `;
@@ -121,6 +235,14 @@ async function showAuthModal(isLogin = true) {
         document.body.removeChild(modal);
     });
     
+    // Handle auth switch link
+    modal.querySelector('.auth-switch-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        const shouldLogin = e.target.getAttribute('data-login') === 'true';
+        document.body.removeChild(modal);
+        showAuthModal(shouldLogin);
+    });
+    
     modal.addEventListener('click', (e) => {
         if (e.target === modal) {
             document.body.removeChild(modal);
@@ -139,24 +261,36 @@ function logout() {
 function updateUIForLoggedInUser() {
     const navButtons = document.querySelector('.nav-buttons');
     navButtons.innerHTML = `
-        <button onclick="showHome()" class="nav-btn active" id="home-btn">Home</button>
-        <button onclick="showCreateQuiz()" class="nav-btn" id="create-btn">Create Quiz</button>
-        <button onclick="showMyQuizzes()" class="nav-btn" id="my-quizzes-btn">My Quizzes</button>
-        <button onclick="showMyResults()" class="nav-btn" id="results-btn">My Results</button>
+        <button class="nav-btn active" id="home-btn-auth">Home</button>
+        <button class="nav-btn" id="create-btn-auth">Create Quiz</button>
+        <button class="nav-btn" id="my-quizzes-btn">My Quizzes</button>
+        <button class="nav-btn" id="results-btn">My Results</button>
         <div class="user-menu">
             <span class="username">👋 ${currentUser.username}</span>
-            <button onclick="logout()" class="logout-btn">Logout</button>
+            <button class="logout-btn" id="logout-btn">Logout</button>
         </div>
     `;
+    
+    // Re-setup event listeners for new buttons
+    document.getElementById('home-btn-auth')?.addEventListener('click', showHome);
+    document.getElementById('create-btn-auth')?.addEventListener('click', showCreateQuiz);
+    document.getElementById('my-quizzes-btn')?.addEventListener('click', showMyQuizzes);
+    document.getElementById('results-btn')?.addEventListener('click', showMyResults);
+    document.getElementById('logout-btn')?.addEventListener('click', logout);
 }
 
 function updateUIForLoggedOutUser() {
     const navButtons = document.querySelector('.nav-buttons');
     navButtons.innerHTML = `
-        <button onclick="showHome()" class="nav-btn active" id="home-btn">Home</button>
-        <button onclick="showAuthModal(true)" class="nav-btn">Login</button>
-        <button onclick="showAuthModal(false)" class="nav-btn">Register</button>
+        <button class="nav-btn active" id="home-btn-noauth">Home</button>
+        <button class="nav-btn" id="login-btn">Login</button>
+        <button class="nav-btn" id="register-btn">Register</button>
     `;
+    
+    // Re-setup event listeners for new buttons
+    document.getElementById('home-btn-noauth')?.addEventListener('click', showHome);
+    document.getElementById('login-btn')?.addEventListener('click', () => showAuthModal(true));
+    document.getElementById('register-btn')?.addEventListener('click', () => showAuthModal(false));
 }
 
 // Navigation functions
@@ -261,14 +395,36 @@ function displayQuizzes() {
                 By: ${quiz.creator.username}
             </div>
             <div class="quiz-actions">
-                <button onclick="takeQuiz('${quiz._id}')" class="take-quiz-btn">Take Quiz</button>
+                <button class="take-quiz-btn" data-quiz-id="${quiz._id}">Take Quiz</button>
                 ${currentUser && quiz.creator._id === currentUser.id ? `
-                    <button onclick="editQuiz('${quiz._id}')" class="edit-quiz-btn">Edit</button>
-                    <button onclick="deleteQuiz('${quiz._id}')" class="delete-quiz-btn">Delete</button>
+                    <button class="edit-quiz-btn" data-quiz-id="${quiz._id}">Edit</button>
+                    <button class="delete-quiz-btn" data-quiz-id="${quiz._id}">Delete</button>
                 ` : ''}
             </div>
         </div>
     `).join('');
+    
+    // Add event listeners to quiz action buttons
+    document.querySelectorAll('.take-quiz-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const quizId = e.target.getAttribute('data-quiz-id');
+            takeQuiz(quizId);
+        });
+    });
+    
+    document.querySelectorAll('.edit-quiz-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const quizId = e.target.getAttribute('data-quiz-id');
+            editQuiz(quizId);
+        });
+    });
+    
+    document.querySelectorAll('.delete-quiz-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const quizId = e.target.getAttribute('data-quiz-id');
+            deleteQuiz(quizId);
+        });
+    });
 }
 
 function updateStats() {
@@ -478,7 +634,7 @@ function addQuestion() {
     questionDiv.innerHTML = `
         <div class="question-header">
             <span class="question-number">Question ${questionCounter}</span>
-            <button type="button" onclick="removeQuestion(this)" class="remove-question-btn">Remove</button>
+            <button type="button" class="remove-question-btn" data-action="removeQuestion">Remove</button>
         </div>
         <div class="form-group">
             <label>Question *</label>
@@ -510,6 +666,11 @@ function addQuestion() {
     `;
     
     container.appendChild(questionDiv);
+    
+    // Add event listener to the remove button
+    questionDiv.querySelector('.remove-question-btn').addEventListener('click', function() {
+        removeQuestion(this);
+    });
 }
 
 function removeQuestion(button) {
@@ -523,94 +684,7 @@ function removeQuestion(button) {
     });
 }
 
-// Handle quiz creation form submission
-document.getElementById('create-quiz-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    
-    if (!currentUser) {
-        showAuthModal(true);
-        return;
-    }
-    
-    const formData = {
-        title: document.getElementById('quiz-title').value,
-        description: document.getElementById('quiz-description').value,
-        category: document.getElementById('quiz-category').value,
-        difficulty: document.getElementById('quiz-difficulty').value,
-        questions: []
-    };
-    
-    // Collect questions
-    const questionItems = document.querySelectorAll('.question-item');
-    
-    for (const item of questionItems) {
-        const questionText = item.querySelector('.question-input').value.trim();
-        const explanation = item.querySelector('.explanation-input').value.trim();
-        const options = [];
-        const optionInputs = item.querySelectorAll('.option-text');
-        
-        // Collect non-empty options
-        optionInputs.forEach(input => {
-            if (input.value.trim()) {
-                options.push(input.value.trim());
-            }
-        });
-        
-        if (options.length < 2) {
-            showNotification('Each question must have at least 2 options', 'error');
-            return;
-        }
-        
-        // Get correct answer
-        const correctRadio = item.querySelector('input[type="radio"]:checked');
-        if (!correctRadio) {
-            showNotification('Please select the correct answer for each question', 'error');
-            return;
-        }
-        
-        const correctAnswer = parseInt(correctRadio.value);
-        if (correctAnswer >= options.length) {
-            showNotification('Correct answer must be one of the provided options', 'error');
-            return;
-        }
-        
-        formData.questions.push({
-            question: questionText,
-            options,
-            correctAnswer,
-            explanation: explanation || undefined
-        });
-    }
-    
-    if (formData.questions.length === 0) {
-        showNotification('Please add at least one question', 'error');
-        return;
-    }
-    
-    try {
-        const response = await fetch(`${API_BASE}/quizzes`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${localStorage.getItem('token')}`
-            },
-            body: JSON.stringify(formData)
-        });
-        
-        const data = await response.json();
-        
-        if (response.ok) {
-            showNotification('Quiz created successfully!', 'success');
-            showHome();
-            await loadQuizzes();
-        } else {
-            showNotification(data.error || 'Failed to create quiz', 'error');
-        }
-    } catch (error) {
-        console.error('Error creating quiz:', error);
-        showNotification('Network error creating quiz', 'error');
-    }
-});
+// Handle quiz creation form submission - moved to setupEventListeners
 
 // Utility functions
 function showNotification(message, type = 'info') {

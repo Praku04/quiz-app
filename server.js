@@ -21,17 +21,29 @@ const PORT = process.env.PORT || 5000;
 // Connect to database
 connectDB();
 
-// Security middleware
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      scriptSrc: ["'self'"],
-      imgSrc: ["'self'", "data:", "https:"],
+// Security middleware - Development friendly
+if (process.env.NODE_ENV === 'production') {
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "https:"],
+        connectSrc: ["'self'"],
+      },
     },
-  },
-}));
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
+  }));
+} else {
+  // More permissive for development
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
+  }));
+}
 
 // Rate limiting
 const limiter = rateLimit({
@@ -63,8 +75,61 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve static files
-app.use(express.static('public'));
+// Serve static files with proper headers
+app.use(express.static('public', {
+  setHeaders: (res, path) => {
+    if (path.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css');
+    }
+    if (path.endsWith('.js')) {
+      res.setHeader('Content-Type', 'application/javascript');
+    }
+  }
+}));
+
+// Explicit routes for static files (fallback)
+app.get('/style.css', (req, res) => {
+  res.setHeader('Content-Type', 'text/css');
+  res.sendFile(path.join(__dirname, 'public', 'style.css'));
+});
+
+app.get('/script.js', (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript');
+  res.sendFile(path.join(__dirname, 'public', 'script.js'));
+});
+
+// Debug endpoint to check file existence
+app.get('/debug/files', (req, res) => {
+  const fs = require('fs');
+  const publicPath = path.join(__dirname, 'public');
+  
+  try {
+    const files = fs.readdirSync(publicPath);
+    const fileStats = {};
+    
+    files.forEach(file => {
+      const filePath = path.join(publicPath, file);
+      const stats = fs.statSync(filePath);
+      fileStats[file] = {
+        size: stats.size,
+        exists: true,
+        path: filePath
+      };
+    });
+    
+    res.json({
+      publicPath,
+      files: fileStats,
+      workingDirectory: __dirname
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: error.message,
+      publicPath,
+      workingDirectory: __dirname
+    });
+  }
+});
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -102,7 +167,21 @@ app.get('/api/status', (req, res) => {
 
 // Serve React app for all non-API routes
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  // Try to serve the regular index.html first
+  const regularIndex = path.join(__dirname, 'public', 'index.html');
+  const inlineIndex = path.join(__dirname, 'public', 'index-inline.html');
+  
+  // Check if CSS/JS files exist and are accessible
+  const fs = require('fs');
+  const cssExists = fs.existsSync(path.join(__dirname, 'public', 'style.css'));
+  const jsExists = fs.existsSync(path.join(__dirname, 'public', 'script.js'));
+  
+  if (cssExists && jsExists) {
+    res.sendFile(regularIndex);
+  } else {
+    // Fallback to inline version
+    res.sendFile(inlineIndex);
+  }
 });
 
 // Global error handler
