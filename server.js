@@ -21,29 +21,22 @@ const PORT = process.env.PORT || 5000;
 // Connect to database
 connectDB();
 
-// Security middleware - Development friendly
-if (process.env.NODE_ENV === 'production') {
-  app.use(helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        scriptSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "https:"],
-        connectSrc: ["'self'"],
-      },
-    },
-    crossOriginOpenerPolicy: false,
-    crossOriginResourcePolicy: false,
-  }));
-} else {
-  // More permissive for development
-  app.use(helmet({
-    contentSecurityPolicy: false,
-    crossOriginOpenerPolicy: false,
-    crossOriginResourcePolicy: false,
-  }));
-}
+// Security middleware - Minimal for HTTP deployment
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginOpenerPolicy: false,
+  crossOriginResourcePolicy: false,
+  crossOriginEmbedderPolicy: false,
+  originAgentCluster: false,
+  referrerPolicy: false,
+  strictTransportSecurity: false,
+  xContentTypeOptions: false,
+  xDnsPrefetchControl: false,
+  xDownloadOptions: false,
+  xFrameOptions: false,
+  xPermittedCrossDomainPolicies: false,
+  xPoweredBy: false
+}));
 
 // Rate limiting
 const limiter = rateLimit({
@@ -165,23 +158,11 @@ app.get('/api/status', (req, res) => {
   });
 });
 
-// Serve React app for all non-API routes
+// Serve inline version for all non-API routes (HTTP deployment fix)
 app.get('*', (req, res) => {
-  // Try to serve the regular index.html first
-  const regularIndex = path.join(__dirname, 'public', 'index.html');
+  // Always serve the inline version to avoid CSS/JS loading issues
   const inlineIndex = path.join(__dirname, 'public', 'index-inline.html');
-  
-  // Check if CSS/JS files exist and are accessible
-  const fs = require('fs');
-  const cssExists = fs.existsSync(path.join(__dirname, 'public', 'style.css'));
-  const jsExists = fs.existsSync(path.join(__dirname, 'public', 'script.js'));
-  
-  if (cssExists && jsExists) {
-    res.sendFile(regularIndex);
-  } else {
-    // Fallback to inline version
-    res.sendFile(inlineIndex);
-  }
+  res.sendFile(inlineIndex);
 });
 
 // Global error handler

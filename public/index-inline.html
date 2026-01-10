@@ -357,6 +357,9 @@
         // Global state
         let currentUser = null;
         let quizzes = [];
+        let currentQuiz = null;
+        let userAnswers = [];
+        let quizStartTime = null;
 
         // API base URL
         const API_BASE = window.location.origin + '/api';
@@ -365,6 +368,9 @@
         document.addEventListener('DOMContentLoaded', initializeApp);
 
         async function initializeApp() {
+            console.log('Initializing Quiz App...');
+            console.log('API Base URL:', API_BASE);
+            
             // Set up event listeners
             setupEventListeners();
             
@@ -378,14 +384,14 @@
             // Navigation buttons
             document.getElementById('home-btn')?.addEventListener('click', showHome);
             document.getElementById('create-btn')?.addEventListener('click', () => {
-                alert('Please login to create quizzes. This is a demo version.');
+                showNotification('Please login to create quizzes. Registration coming soon!', 'info');
             });
         }
 
         // Navigation functions
         function showHome() {
-            // Simple implementation for demo
             console.log('Showing home page');
+            // Simple implementation for demo
         }
 
         // Quiz loading and display functions
@@ -394,19 +400,31 @@
                 console.log('Loading quizzes from:', API_BASE + '/quizzes');
                 
                 const response = await fetch(`${API_BASE}/quizzes`);
-                const data = await response.json();
+                console.log('Response status:', response.status);
                 
-                if (response.ok) {
-                    quizzes = data.quizzes || [];
-                    displayQuizzes();
-                    updateStats();
-                } else {
-                    console.error('Failed to load quizzes:', data);
-                    document.getElementById('loading').textContent = 'Failed to load quizzes. Please refresh the page.';
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
+                
+                const data = await response.json();
+                console.log('Received data:', data);
+                
+                quizzes = data.quizzes || [];
+                displayQuizzes();
+                updateStats();
+                
             } catch (error) {
                 console.error('Error loading quizzes:', error);
-                document.getElementById('loading').textContent = 'Network error loading quizzes. Please check your connection.';
+                document.getElementById('loading').innerHTML = `
+                    <div style="color: white; text-align: center; padding: 2rem;">
+                        <h3>⚠️ Unable to load quizzes</h3>
+                        <p>Error: ${error.message}</p>
+                        <p>Please check if the server is running and try refreshing the page.</p>
+                        <button onclick="loadQuizzes()" style="margin-top: 1rem; padding: 0.5rem 1rem; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                            🔄 Retry
+                        </button>
+                    </div>
+                `;
             }
         }
 
@@ -414,18 +432,26 @@
             const quizGrid = document.getElementById('quiz-grid');
             
             if (quizzes.length === 0) {
-                quizGrid.innerHTML = '<div class="no-quizzes">No quizzes available. Please check back later!</div>';
+                quizGrid.innerHTML = `
+                    <div class="no-quizzes">
+                        <h3>📚 No quizzes available yet</h3>
+                        <p>The database might be empty. Try seeding it with sample data:</p>
+                        <code>docker-compose exec app npm run seed</code>
+                    </div>
+                `;
                 return;
             }
+            
+            console.log(`Displaying ${quizzes.length} quizzes`);
             
             quizGrid.innerHTML = quizzes.map(quiz => `
                 <div class="quiz-card">
                     <div class="quiz-meta">
-                        <span class="quiz-category">${quiz.category}</span>
-                        <span class="quiz-difficulty">${quiz.difficulty}</span>
+                        <span class="quiz-category">${quiz.category || 'General'}</span>
+                        <span class="quiz-difficulty">${quiz.difficulty || 'Medium'}</span>
                     </div>
-                    <h3>${quiz.title}</h3>
-                    <p>${quiz.description}</p>
+                    <h3>${quiz.title || 'Untitled Quiz'}</h3>
+                    <p>${quiz.description || 'No description available'}</p>
                     <div class="quiz-stats">
                         <span>📝 ${quiz.questions ? quiz.questions.length : 0} questions</span>
                         <span>👥 ${quiz.stats ? quiz.stats.timesPlayed : 0} plays</span>
@@ -435,7 +461,7 @@
                         By: ${quiz.creator ? quiz.creator.username : 'Unknown'}
                     </div>
                     <div class="quiz-actions">
-                        <button class="take-quiz-btn" onclick="alert('Quiz functionality coming soon!')">Take Quiz</button>
+                        <button class="take-quiz-btn" onclick="takeQuiz('${quiz._id}')">Take Quiz</button>
                     </div>
                 </div>
             `).join('');
@@ -447,10 +473,96 @@
             
             document.getElementById('total-quizzes').textContent = totalQuizzes;
             document.getElementById('total-questions').textContent = totalQuestions;
+            
+            console.log(`Stats updated: ${totalQuizzes} quizzes, ${totalQuestions} questions`);
         }
 
-        // Load quizzes when page loads
-        loadQuizzes();
+        // Quiz taking functionality
+        async function takeQuiz(quizId) {
+            try {
+                console.log('Taking quiz:', quizId);
+                showNotification('Loading quiz...', 'info');
+                
+                const response = await fetch(`${API_BASE}/quizzes/${quizId}`);
+                if (!response.ok) {
+                    throw new Error(`Failed to load quiz: ${response.status}`);
+                }
+                
+                const quiz = await response.json();
+                currentQuiz = quiz;
+                
+                showNotification(`Quiz "${quiz.title}" loaded! (${quiz.questions.length} questions)`, 'success');
+                
+                // For demo, just show quiz info
+                alert(`Quiz: ${quiz.title}\nQuestions: ${quiz.questions.length}\nDifficulty: ${quiz.difficulty}\n\nFull quiz interface coming soon!`);
+                
+            } catch (error) {
+                console.error('Error taking quiz:', error);
+                showNotification(`Error loading quiz: ${error.message}`, 'error');
+            }
+        }
+
+        // Notification system
+        function showNotification(message, type = 'info') {
+            console.log(`[${type.toUpperCase()}] ${message}`);
+            
+            // Remove existing notifications
+            const existing = document.querySelectorAll('.notification');
+            existing.forEach(n => n.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 1rem 1.5rem;
+                border-radius: 8px;
+                color: white;
+                font-weight: 500;
+                z-index: 1001;
+                cursor: pointer;
+                max-width: 300px;
+                word-wrap: break-word;
+                ${type === 'success' ? 'background: #28a745;' : ''}
+                ${type === 'error' ? 'background: #dc3545;' : ''}
+                ${type === 'warning' ? 'background: #ffc107; color: #333;' : ''}
+                ${type === 'info' ? 'background: #17a2b8;' : ''}
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 5000);
+            
+            // Allow manual close
+            notification.addEventListener('click', () => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            });
+        }
+
+        // Test API connection on load
+        async function testAPI() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                console.log('API Health Check:', data);
+                showNotification('✅ Connected to server successfully!', 'success');
+            } catch (error) {
+                console.error('API Health Check failed:', error);
+                showNotification('⚠️ Server connection issue detected', 'warning');
+            }
+        }
+
+        // Run API test after a short delay
+        setTimeout(testAPI, 1000);
     </script>
 </body>
 </html>
